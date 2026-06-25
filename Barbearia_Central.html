@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Barbearia Central - Sistema de Agendamento</title>
+
+<style>
+
+:root {
+--bg-principal: #120e24;
+--bg-card: #1d183a;
+--roxo-neon: #8b5cf6;
+--roxo-hover: #7c3aed;
+--texto-claro: #f3f4f6;
+--texto-mutado: #9ca3af;
+--sucesso: #10b981;
+--erro: #ef4444;
+}
+
+* {
+margin: 0;
+padding: 0;
+box-sizing: border-box;
+font-family: 'Segoe UI', sans-serif;
+}
+
+body {
+background-color: var(--bg-principal);
+color: var(--texto-claro);
+min-height: 100vh;
+display: flex;
+justify-content: center;
+align-items: center;
+padding: 20px;
+}
+
+.container {
+background-color: var(--bg-card);
+width: 100%;
+max-width: 800px;
+border-radius: 16px;
+box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+overflow: hidden;
+}
+
+header {
+background: linear-gradient(135deg,#4c1d95,#2e1065);
+padding: 30px;
+text-align: center;
+border-bottom: 2px solid var(--roxo-neon);
+}
+
+header h1 {
+font-size: 2.2rem;
+}
+
+.conteudo {
+padding: 30px;
+}
+
+.menu-opcoes {
+display: grid;
+grid-template-columns: repeat(3,1fr);
+gap: 15px;
+margin-bottom: 30px;
+}
+
+.btn-opcao {
+background-color: rgba(139,92,246,0.1);
+color: white;
+border: 1px solid var(--roxo-neon);
+padding: 15px;
+cursor: pointer;
+border-radius: 8px;
+transition: .3s;
+}
+
+.btn-opcao:hover, .ativo {
+background: var(--roxo-neon);
+}
+
+.tela {
+display: none;
+}
+
+.tela.ativa {
+display: block;
+}
+
+.grid-agenda {
+display: grid;
+grid-template-columns: repeat(auto-fill,minmax(180px,1fr));
+gap: 15px;
+}
+
+.item-agenda {
+padding: 15px;
+background: rgba(255,255,255,.03);
+border-radius: 8px;
+text-align: center;
+}
+
+.disponivel {
+border-left: 4px solid var(--sucesso);
+}
+
+.ocupado {
+border-left: 4px solid var(--erro);
+}
+
+input, select {
+width: 100%;
+padding: 12px;
+margin-bottom: 15px;
+background: rgba(0,0,0,.2);
+color: white;
+border: 1px solid var(--roxo-neon);
+border-radius: 6px;
+}
+
+.btn-enviar {
+background: var(--roxo-neon);
+border: none;
+padding: 14px;
+width: 100%;
+color: white;
+cursor: pointer;
+border-radius: 6px;
+}
+
+.alerta {
+padding: 10px;
+margin-bottom: 15px;
+display: none;
+border-radius: 6px;
+}
+
+.sucesso {
+display:block;
+background: rgba(16,185,129,.15);
+color: var(--sucesso);
+}
+
+.erro {
+display:block;
+background: rgba(239,68,68,.15);
+color: var(--erro);
+}
+
+.tela-saida{
+text-align:center;
+padding:40px;
+}
+
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<header>
+<h1>💈 Barbearia Central</h1>
+<p>Sistema Inteligente de Modernização e Agendamento</p>
+</header>
+
+<div class="conteudo">
+
+<nav class="menu-opcoes">
+<button class="btn-opcao ativo" onclick="mudarOpcao(1)">1. Visualizar Agenda</button>
+<button class="btn-opcao" onclick="mudarOpcao(2)">2. Agendar Cliente</button>
+<button class="btn-opcao" onclick="mudarOpcao(3)">3. Sair do Sistema</button>
+</nav>
+
+<div id="alerta-sistema" class="alerta"></div>
+
+<section id="opcao-1" class="tela ativa">
+
+<h2>Agenda</h2>
+
+<div id="container-agenda" class="grid-agenda"></div>
+
+</section>
+
+<section id="opcao-2" class="tela">
+
+<h2>Agendamento</h2>
+
+<form onsubmit="realizarAgendamento(event)">
+
+<select id="select-horario" required></select>
+
+<input type="text" id="nome-cliente" placeholder="Digite o nome" required>
+
+<button class="btn-enviar">Confirmar Reserva</button>
+
+</form>
+
+</section>
+
+<section id="opcao-3" class="tela">
+
+<div class="tela-saida">
+
+<h2>Deseja realmente sair?</h2>
+
+<br>
+
+<button class="btn-enviar" onclick="encerrarSistema()">
+Fechar Sistema
+</button>
+
+</div>
+
+</section>
+
+</div>
+</div>
+
+<script>
+
+const agenda = {
+"09:00":"Disponível",
+"10:00":"Disponível",
+"11:00":"Disponível",
+"14:00":"Disponível",
+"15:00":"Disponível",
+"16:00":"Disponível"
+};
+
+function mudarOpcao(numero){
+
+document.querySelectorAll('.tela')
+.forEach(t => t.classList.remove('ativa'));
+
+document.querySelectorAll('.btn-opcao')
+.forEach(b => b.classList.remove('ativo'));
+
+document.getElementById(`opcao-${numero}`)
+.classList.add('ativa');
+
+document.querySelectorAll('.btn-opcao')[numero-1]
+.classList.add('ativo');
+
+fecharAlerta();
+
+if(numero===1) renderizarAgenda();
+if(numero===2) atualizarSelect();
+
+}
+
+function renderizarAgenda(){
+
+let container=document.getElementById("container-agenda");
+
+container.innerHTML="";
+
+for(let [horario,cliente] of Object.entries(agenda)){
+
+let livre=cliente==="Disponível";
+
+container.innerHTML+=`
+
+<div class="item-agenda ${livre ? 'disponivel':'ocupado'}">
+
+<h3>${horario}</h3>
+
+<p>${cliente}</p>
+
+</div>
+
+`;
+
+}
+
+}
+
+function atualizarSelect(){
+
+let select=document.getElementById("select-horario");
+
+select.innerHTML="";
+
+for(let horario in agenda){
+
+select.innerHTML+=
+`<option value="${horario}">${horario}</option>`;
+
+}
+
+}
+
+function realizarAgendamento(event){
+
+event.preventDefault();
+
+let horario=document.getElementById("select-horario").value;
+let nome=document.getElementById("nome-cliente").value;
+
+if(agenda[horario]!=="Disponível"){
+
+exibirAlerta("Horário ocupado","erro");
+
+return;
+
+}
+
+agenda[horario]=nome;
+
+exibirAlerta("Agendamento realizado com sucesso","sucesso");
+
+document.getElementById("nome-cliente").value="";
+
+setTimeout(()=>mudarOpcao(1),1500);
+
+}
+
+function exibirAlerta(msg,tipo){
+
+let alerta=document.getElementById("alerta-sistema");
+
+alerta.className=`alerta ${tipo}`;
+
+alerta.innerText=msg;
+
+}
+
+function fecharAlerta(){
+
+document.getElementById("alerta-sistema").className="alerta";
+
+}
+
+function encerrarSistema(){
+
+document.body.innerHTML = `
+
+<div style="
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+background:#120e24;
+color:white;
+font-family:Arial;
+flex-direction:column;
+">
+
+<h1>💈 Barbearia Central</h1>
+
+<h2>Sistema encerrado com sucesso.</h2>
+
+<p>Obrigado por utilizar nosso sistema.</p>
+
+</div>
+
+`;
+
+}
+
+renderizarAgenda();
+
+</script>
+
+</body>
+</html>
+
